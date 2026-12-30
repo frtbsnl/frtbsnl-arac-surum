@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0B0D10"><title>FRTBSNL Araç, yolcu</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0B0D10;color:#fff;font-family:system-ui,-apple-system,Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;touch-action:manipulation}button:active{opacity:.7}
+button:focus-visible,input:focus-visible{outline:3px solid #6EA2FF;outline-offset:2px}
+svg{display:block;flex:none}
+#k{height:100dvh;display:flex;flex-direction:column;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+.u{display:flex;align-items:center;gap:12px;flex:none}.u b{font-size:18px;font-weight:750}.u span{font-size:15px;color:#C4CAD3}
+.sek{display:flex;gap:8px;flex:none}.sek button{flex:1;height:52px;border-radius:15px;background:#22272F;font-size:17px;font-weight:700}.sek button[aria-pressed=true]{background:#fff;color:#0E1116}
+.o{flex:1;min-height:0;display:flex;gap:10px}
+#al{flex:1;border-radius:26px;background:#171B21;touch-action:none;display:grid;place-items:center;text-align:center;font-size:17px;font-weight:600;color:#9AA3B0;padding:20px}
+#sr{flex:none;width:76px;border-radius:26px;background:#22272F;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 0;color:#C4CAD3;font-size:17px;font-weight:600}#sr span{writing-mode:vertical-rl}
+.d{display:flex;gap:10px;flex:none}.d button{flex:1;height:84px;border-radius:18px;background:#22272F;font-size:16px;font-weight:650;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}.d button.m{background:#fff;color:#0E1116}
+input{width:100%;height:58px;border:0;border-radius:16px;padding:0 16px;font:600 18px system-ui,sans-serif;background:#fff;color:#0E1116;user-select:text;-webkit-user-select:text}
+form{display:flex;gap:8px;flex:none}form button{flex:none;height:58px;padding:0 20px;border-radius:16px;background:#fff;color:#0E1116;font-size:17px;font-weight:750}
+.l{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.s{border-radius:16px;background:#171B21;padding:12px 16px;display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:17px;font-weight:650}.s small{font-size:14px;font-weight:550;color:#C4CAD3;flex:none}.s.c{background:#fff;color:#0E1116}.s.c small{color:#434B57}.s span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b{font-size:16px;line-height:1.45;color:#C4CAD3}
+.son{margin:auto;text-align:center;max-width:320px;display:flex;flex-direction:column;gap:10px}.son b{font-size:22px}
+</style></head><body><div id="k"></div>
+<script>
+// ---------- HAT: arabayla yolcunun telefonu arasindaki baglanti ----------
+// Herkese acik bir haberlesme sunucusundan (MQTT) gecer; her sey karekodun icindeki anahtarla sifrelidir, sunucu okuyamaz.
+const HATLAR = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), cb64 = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+class Hat {
+  // oda: kanal adi, k: 16 baytlik anahtar, ben: 'a' araba ya da 'y' yolcu
+  constructor(oda, k, ben, no, al, hal) { Object.assign(this, { oda, ben, no, al, hal, sira: Date.now() * 1000, son: new Map(), bitti: false }); this.kim = ben + Math.random().toString(36).slice(2, 10); this.k = crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']); this.bag(); }
+  yaz(t) { const u = new TextEncoder().encode(t); return [u.length >> 8, u.length & 255, ...u]; }
+  paket(b, g) { const u = []; let n = g.length; do { let x = n % 128; n = n >> 7; if (n) x |= 128; u.push(x); } while (n); return new Uint8Array([b, ...u, ...g]); }
+  bag() {
+    if (this.bitti) return; clearInterval(this.z); let w; try { w = new WebSocket(HATLAR[this.no], 'mqtt'); } catch (e) { return this.koptu(); } this.w = w; w.binaryType = 'arraybuffer'; let bek = new Uint8Array(0);
+    w.onopen = () => w.send(this.paket(16, [...this.yaz('MQTT'), 4, 2, 0, 40, ...this.yaz('frt' + this.kim)]));
+    w.onmessage = (e) => { const y = new Uint8Array(e.data), t = new Uint8Array(bek.length + y.length); t.set(bek); t.set(y, bek.length); bek = t; for (;;) { if (bek.length < 2) return; let n = 0, c = 1, i = 1, x; do { if (i >= bek.length) return; x = bek[i++]; n += (x & 127) * c; c *= 128; } while (x & 128); if (bek.length < i + n) return; this.gelen(bek[0], bek.slice(i, i + n)); bek = bek.slice(i + n); } };
+    w.onclose = () => { if (this.w === w) this.koptu(); }; w.onerror = () => {}; this.ac = setTimeout(() => { if (w.readyState !== 1) w.close(); }, 9000);
+  }
+  koptu() { clearInterval(this.z); if (this.bitti) return; this.hal('yok'); clearTimeout(this.y); this.y = setTimeout(() => this.bag(), 4000); }
+  gelen(b, g) {
+    const t = b >> 4; if (t === 2) { if (g[1]) return this.w.close(); clearTimeout(this.ac); this.w.send(this.paket(130, [0, 1, ...this.yaz(`frtbsnl/${this.oda}/${this.ben === 'a' ? 'y' : 'a'}`), 0])); this.z = setInterval(() => { try { this.w.send(new Uint8Array([192, 0])); } catch (e) {} }, 25000); this.hal('hazir'); }
+    else if (t === 3) { const n = g[0] * 256 + g[1]; this.coz(g.slice(2 + n)); }
+  }
+  async coz(v) { try { if (v.length < 29 || v.length > 20000) return; const j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: v.slice(0, 12), additionalData: new TextEncoder().encode(this.ben === 'a' ? 'y' : 'a') }, await this.k, v.slice(12)))); if (!(j.n > (this.son.get(j.kim) || 0))) return; if (this.son.size > 40) this.son.clear(); this.son.set(j.kim, j.n); this.al(j.v, j.kim); } catch (e) {} }
+  async yolla(v) { if (!this.w || this.w.readyState !== 1) return; const iv = crypto.getRandomValues(new Uint8Array(12)), s = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(this.ben) }, await this.k, new TextEncoder().encode(JSON.stringify({ kim: this.kim, n: ++this.sira, v })))); if (this.w.readyState === 1) this.w.send(this.paket(48, [...this.yaz(`frtbsnl/${this.oda}/${this.ben}`), ...iv, ...s])); }
+  kapat() { this.bitti = true; clearInterval(this.z); clearTimeout(this.y); try { this.w.close(); } catch (e) {} }
+}
+const P = new URLSearchParams(location.hash.slice(1)), $ = (i) => document.getElementById(i), te = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const I = { don: '<path d="M9 6L4 11l5 5M4 11h10a5 5 0 0 1 5 5v2"/>', oyna: '<path d="M7 5l12 7-12 7z"/>', klavye: '<path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8"/>', y: '<path d="M5 15l7-7 7 7"/>', a: '<path d="M5 9l7 7 7-7"/>', ileri: '<path d="M6 5l9 7-9 7zM18 5v14"/>' }, s = (n, b = 30) => `<svg aria-hidden="true" width="${b}" height="${b}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+const D = { sek: P.get('s') === 'dj' ? 'dj' : 'pad', hal: 'bekle', yaz: false, d: { cal: '', i: -1, l: [] }, ad: '', kim: false, sol: false }; let hat = null, bekX = 0, bekY = 0, bekK = 0, yz = 0;
+try { D.ad = localStorage.getItem('ad') || ''; } catch (e) {}
+const yolla = (v) => hat && hat.yolla(v);
+const son = (a, b) => { $('k').innerHTML = `<div class="son"><b>${a}</b><span class="b">${b}</span></div>`; };
+const HAL = { bekle: 'Arabaya bağlanıyor', hazir: 'Arabaya bağlı', yok: 'Bağlantı koptu, yeniden deniyor' };
+function ciz() {
+  const y = $('m') && $('m').value, o = document.activeElement && document.activeElement.id;
+  $('k').innerHTML = `<div class="u"><svg width="38" height="38" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="25" fill="#22272F"/><path d="M31 84V44a19 19 0 0 1 19-19h20l8.500 7.500L70 40H52a6 6 0 0 0-6 6V84z" fill="#FFA21F"/><path d="M53 52h13l7.500 7L66 66H53z" fill="#fff"/></svg><div style="display:flex;flex-direction:column;min-width:0"><b>FRTBSNL Araç</b><span role="status">${HAL[D.hal]}</span></div></div><div class="sek"><button data-s="pad" aria-pressed="${D.sek === 'pad'}">Touchpad</button><button data-s="dj" aria-pressed="${D.sek === 'dj'}">Yolcu DJ</button></div>` + (D.sek === 'pad'
+    ? `<div class="o"><div id="al">İmleci gezdir,<br>çift dokun, içeri gir</div><div id="sr">${s('y', 26)}<span>Kaydır</span>${s('a', 26)}</div></div>${D.yaz ? '<form id="f"><input id="m" placeholder="Yazdığın arabada çıkar" aria-label="Arabaya yaz" autocomplete="off" maxlength="200"><button>Git</button></form>' : ''}<div class="d"><button data-g="g">${s('don')}Geri</button><button class="m" data-g="c">${s('oyna')}Çal, dur</button><button data-g="yaz">${s('klavye')}Yaz</button></div>`
+    : `${D.d.cal ? `<div class="b">Çalıyor: ${te(D.d.cal)}</div>` : ''}<form id="f"><input id="m" placeholder="Şarkı adı ya da bağlantı" aria-label="Şarkı adı ya da YouTube bağlantısı" autocomplete="off" maxlength="120"><button>Ekle</button></form><input id="ad" placeholder="Adın (şarkının yanında yazar)" aria-label="Adın" maxlength="18" autocomplete="off" value="${te(D.ad)}" style="background:#22272F;color:#fff;height:50px;flex:none"><div class="l">${D.d.l.length ? D.d.l.map((x, i) => `<div class="s ${i === D.d.i ? 'c' : ''}"><span>${te(x[0])}</span><small>${te(x[1])}</small></div>`).join('') : '<div class="b">Sıra boş. İlk şarkıyı sen ekle, arabada hemen çalsın.</div>'}</div>`);
+  const m = $('m'); if (m && y) m.value = y; if (o && $(o)) $(o).focus(); bagla();
+}
+function bagla() {
+  const f = $('f'), m = $('m'), ad = $('ad'); if (ad) ad.oninput = () => { D.ad = ad.value; try { localStorage.setItem('ad', D.ad); } catch (e) {} };
+  if (f) f.onsubmit = (e) => { e.preventDefault(); if (D.sek === 'dj') { const t = m.value.trim(); if (!t) return; if (D.hal !== 'hazir') return; yolla({ t: 'dj', m: t, kim: D.ad.trim() || 'Yolcu' }); m.value = ''; m.focus(); } else { yolla({ t: 'y', m: m.value }); yolla({ t: 'e' }); D.yaz = false; ciz(); } };
+  if (m && D.sek === 'pad') { m.focus(); m.oninput = () => { clearTimeout(yz); yz = setTimeout(() => yolla({ t: 'y', m: m.value }), 160); }; }
+  const a = $('al'), r = $('sr'); if (!a) return; let p = null, so = 0;
+  a.onpointerdown = (e) => { if (p) return; a.setPointerCapture(e.pointerId); p = { i: e.pointerId, x: e.clientX, y: e.clientY, t: 0, z: Date.now() }; };
+  a.onpointermove = (e) => { if (!p || e.pointerId !== p.i) return; const x = e.clientX - p.x, y = e.clientY - p.y, v = Math.hypot(x, y), k = 1.7 + Math.min(2.2, v * .08); p.x = e.clientX; p.y = e.clientY; p.t += v; bekX += x * k; bekY += y * k; };
+  a.onpointerup = a.onpointercancel = (e) => { if (!p || e.pointerId !== p.i) return; const k = p.t < 10 && Date.now() - p.z < 350, z = Date.now(); p = null; if (!k || e.type === 'pointercancel') { so = 0; return; } if (z - so < 420) { so = 0; it(); yolla({ t: 'd' }); if (navigator.vibrate) navigator.vibrate(12); } else so = z; };
+  let q = null; r.onpointerdown = (e) => { r.setPointerCapture(e.pointerId); q = e.clientY; }; r.onpointermove = (e) => { if (q == null) return; bekK += (e.clientY - q) * 2.4; q = e.clientY; }; r.onpointerup = r.onpointercancel = () => { q = null; };
+}
+// Parmak hareketleri birikir, saniyede en cok 14 kez gonderilir.
+const it = () => { if (Math.abs(bekX) + Math.abs(bekY) > .5) { yolla({ t: 'o', x: Math.round(bekX), y: Math.round(bekY) }); bekX = bekY = 0; } if (Math.abs(bekK) > 1) { yolla({ t: 'k', y: Math.round(bekK) }); bekK = 0; } };
+setInterval(it, 70); setInterval(() => D.hal === 'hazir' && yolla({ t: 'selam' }), 20000);
+addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { D.sek = b.dataset.s; ciz(); } else if (b.dataset.g === 'yaz') { D.yaz = !D.yaz; ciz(); } else if (b.dataset.g) yolla(b.dataset.g === 'c' ? { t: 'c', m: 'cal' } : { t: b.dataset.g }); });
+try {
+  const k = cb64(P.get('k') || ''), o = P.get('o') || ''; if (k.length !== 16 || !/^[\w-]{10,40}$/.test(o)) throw 0;
+  hat = new Hat(o, k, 'y', +P.get('h') === 1 ? 1 : 0, (v) => { if (v.t === 'bitti') { hat.kapat(); hat = null; return son('Bağlantı kapatıldı', 'Yeniden bağlanmak için arabadaki karekodu okut.'); } if (v.t === 'durum') { D.d = { cal: String(v.cal || ''), i: +v.i, l: Array.isArray(v.l) ? v.l.slice(0, 40) : [] }; if (D.sek === 'dj') ciz(); } }, (h) => { D.hal = h; if (h === 'hazir') yolla({ t: 'selam' }); ciz(); }); ciz();
+} catch (e) { son('Arabadaki karekodu okut', 'Bu sayfa, FRTBSNL Araç’ın ekranındaki karekodla açılır.'); }
+</script></body></html>
