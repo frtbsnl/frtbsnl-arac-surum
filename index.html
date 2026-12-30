@@ -22,6 +22,7 @@ form{display:flex;gap:8px;flex:none}form button{flex:none;height:58px;padding:0 
 .son{margin:auto;text-align:center;max-width:320px;display:flex;flex-direction:column;gap:10px}.son b{font-size:22px}
 </style></head><body><div id="k"></div>
 <script>
+if (location.hash.length < 2) location.replace('indir.html');
 // ---------- HAT: arabayla yolcunun telefonu arasindaki baglanti ----------
 // Herkese acik bir haberlesme sunucusundan (MQTT) gecer; her sey karekodun icindeki anahtarla sifrelidir, sunucu okuyamaz.
 const HATLAR = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
